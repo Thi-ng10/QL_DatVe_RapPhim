@@ -17,11 +17,17 @@ namespace DatVe
         // 1. TẢI DANH SÁCH (Form Load)
         private void QLPhongChieu_Load(object sender, EventArgs e)
         {
+            if (DbKetNoi.MaRoleHienTai != "R01")
+            {
+                MessageBox.Show("Bạn không có quyền truy cập chức năng Quản lý phòng chiếu!", "Từ chối truy cập", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                this.Close();
+                return;
+            }
+
             txt_MaPhong.ReadOnly = true;
             txt_SoGhe.ReadOnly = true;
             txt_SoGhe.Text = "0";
 
-            // Nạp danh sách Loại phòng vào cbo_LoaiPhong
             cbo_LoaiPhong.Items.Clear();
             cbo_LoaiPhong.Items.Add("2D");
             cbo_LoaiPhong.Items.Add("3D");
@@ -38,7 +44,7 @@ namespace DatVe
             cbo_TrangThai.SelectedIndex = 0;
             dangChonDong = false;
 
-            LoadDanhSachPhong();
+            DatLaiForm();
         }
 
         private void LoadDanhSachPhong(string dieuKienWhere = "")
@@ -47,7 +53,7 @@ namespace DatVe
             {
                 using (SqlConnection conn = DbKetNoi.MoKetNoi())
                 {
-                    string query = "SELECT PC_Ma, PC_Ten, PC_SLGhe, PC_LoaiPhong, PC_TrangThai FROM PhongChieu " + dieuKienWhere;
+                    string query = "SELECT PC_Ma, PC_Ten, PC_SLGhe, PC_LoaiPhong, PC_TrangThai FROM PhongChieu " + dieuKienWhere + " ORDER BY PC_Ma ASC";
                     SqlDataAdapter da = new SqlDataAdapter(query, conn);
                     DataTable dt = new DataTable();
                     da.Fill(dt);
@@ -68,7 +74,6 @@ namespace DatVe
             }
         }
 
-        // Lọc phòng tự động khi đổi Trạng thái
         private void cbo_TrangThai_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (dangChonDong) return;
@@ -110,7 +115,7 @@ namespace DatVe
             }
         }
 
-        // 3. THÊM PHÒNG
+        // 3. THÊM PHÒNG (Sinh mã tự động PC01, PC02...)
         private void btn_Them_Click(object sender, EventArgs e)
         {
             string tenPhong = txt_TenPhong.Text.Trim();
@@ -139,10 +144,13 @@ namespace DatVe
                         }
                     }
 
-                    string insertSql = @"INSERT INTO PhongChieu (PC_Ten, PC_SLGhe, PC_LoaiPhong, PC_TrangThai) 
-                                         VALUES (@Ten, 0, @Loai, @TrangThai)";
+                    string maMoi = DbKetNoi.TaoMaTuDong("PhongChieu", "PC_Ma", "PC", 2, conn);
+
+                    string insertSql = @"INSERT INTO PhongChieu (PC_Ma, PC_Ten, PC_SLGhe, PC_LoaiPhong, PC_TrangThai) 
+                                         VALUES (@Ma, @Ten, 0, @Loai, @TrangThai)";
                     using (SqlCommand cmd = new SqlCommand(insertSql, conn))
                     {
+                        cmd.Parameters.AddWithValue("@Ma", maMoi);
                         cmd.Parameters.AddWithValue("@Ten", tenPhong);
                         cmd.Parameters.AddWithValue("@Loai", loaiPhong);
                         cmd.Parameters.AddWithValue("@TrangThai", trangThai);
@@ -150,7 +158,7 @@ namespace DatVe
                     }
                 }
 
-                MessageBox.Show("Thêm phòng chiếu thành công! (Số ghế mặc định là 0, sẽ tự cập nhật khi thiết lập ghế)", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Thêm phòng chiếu thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 DatLaiForm();
 
                 DialogResult moGhe = MessageBox.Show("Bạn có muốn chuyển sang thiết lập ghế cho phòng vừa tạo ngay không?",
@@ -171,7 +179,7 @@ namespace DatVe
         // 4. SỬA PHÒNG
         private void btn_Sua_Click(object sender, EventArgs e)
         {
-            if (string.IsNullOrEmpty(txt_MaPhong.Text))
+            if (txt_MaPhong.Enabled) // Chưa chọn dòng nào từ bảng
             {
                 MessageBox.Show("Vui lòng chọn một phòng trên bảng để sửa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -183,7 +191,7 @@ namespace DatVe
                 return;
             }
 
-            int maPhong = int.Parse(txt_MaPhong.Text);
+            string maPhong = txt_MaPhong.Text.Trim();
             string tenPhong = txt_TenPhong.Text.Trim();
             string loaiPhong = cbo_LoaiPhong.Text;
             string trangThai = cbo_TrangThai.Text;
@@ -235,13 +243,13 @@ namespace DatVe
         // 5. XÓA PHÒNG
         private void btn_Xoa_Click(object sender, EventArgs e)
         {
-            if (string.IsNullOrEmpty(txt_MaPhong.Text))
+            if (txt_MaPhong.Enabled)
             {
                 MessageBox.Show("Vui lòng chọn phòng cần xóa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int maPhong = int.Parse(txt_MaPhong.Text);
+            string maPhong = txt_MaPhong.Text.Trim();
 
             DialogResult dr = MessageBox.Show($"Bạn có chắc chắn muốn xóa phòng '{txt_TenPhong.Text}' không?",
                                               "Xác nhận xóa", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
@@ -293,7 +301,7 @@ namespace DatVe
         private void DatLaiForm()
         {
             dangChonDong = true;
-            txt_MaPhong.Clear();
+            txt_MaPhong.Text = DbKetNoi.TaoMaTuDong("PhongChieu", "PC_Ma", "PC", 2);
             txt_TenPhong.Clear();
             txt_SoGhe.Text = "0";
             cbo_LoaiPhong.SelectedIndex = 0;
@@ -358,6 +366,11 @@ namespace DatVe
             {
                 MessageBox.Show("Lỗi kiểm tra phòng trống: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private void btn_QuayLai_Click(object sender, EventArgs e)
+        {
+            this.Close();  
         }
     }
 }

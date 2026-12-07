@@ -7,7 +7,7 @@ namespace DatVe
 {
     public partial class QLGhe : Form
     {
-        private int maGheDangChon = -1;
+        private string maGheDangChon = "";
         private bool dangLoad = false;
 
         public QLGhe()
@@ -18,6 +18,13 @@ namespace DatVe
         // 1. TẢI DỮ LIỆU BAN ĐẦU (Form Load)
         private void QLGhe_Load(object sender, EventArgs e)
         {
+            if (DbKetNoi.MaRoleHienTai != "R01")
+            {
+                MessageBox.Show("Bạn không có quyền truy cập chức năng Quản lý ghế!", "Từ chối truy cập", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                this.Close();
+                return;
+            }
+
             dangLoad = true;
 
             cbo_Loai.Items.Clear();
@@ -48,9 +55,9 @@ namespace DatVe
                     DataTable dt = new DataTable();
                     da.Fill(dt);
 
-                    // Thêm dòng "Tất cả phòng" (PC_Ma = 0) lên đầu danh sách
+                    // Thêm dòng "Tất cả phòng" (PC_Ma = "ALL") lên đầu danh sách
                     DataRow allRow = dt.NewRow();
-                    allRow["PC_Ma"] = 0;
+                    allRow["PC_Ma"] = "ALL";
                     allRow["PC_Ten"] = "-- Tất cả phòng --";
                     dt.Rows.InsertAt(allRow, 0);
 
@@ -73,8 +80,8 @@ namespace DatVe
 
             try
             {
-                int maPhongChon = Convert.ToInt32(cbo_Phong.SelectedValue);
-                bool timToanBoPhong = (maPhongChon == 0) || KiemTraTimXuyenPhong(tuKhoaTimKiem);
+                string maPhongChon = cbo_Phong.SelectedValue.ToString();
+                bool timToanBoPhong = (maPhongChon == "ALL") || KiemTraTimXuyenPhong(tuKhoaTimKiem);
 
                 using (SqlConnection conn = DbKetNoi.MoKetNoi())
                 {
@@ -94,6 +101,7 @@ namespace DatVe
                         query += @" AND (
                             REPLACE(p.PC_Ten + g.G_Hang + CAST(g.G_So AS VARCHAR(10)), ' ', '') COLLATE Vietnamese_CI_AI LIKE @TuKhoaKhongCach
                             OR (g.G_Hang + CAST(g.G_So AS VARCHAR(10))) LIKE @TuKhoaKhongCach
+                            OR g.G_Ma LIKE @TuKhoaGoc
                             OR p.PC_Ten COLLATE Vietnamese_CI_AI LIKE @TuKhoaGoc
                             OR g.G_Loai COLLATE Vietnamese_CI_AI LIKE @TuKhoaGoc
                             OR g.G_TrangThai COLLATE Vietnamese_CI_AI LIKE @TuKhoaGoc
@@ -142,7 +150,7 @@ namespace DatVe
         private void cbo_Phong_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (dangLoad) return;
-            maGheDangChon = -1;
+            maGheDangChon = "";
             txtTimKiem.Clear();
             LoadDanhSachGhe();
         }
@@ -153,10 +161,10 @@ namespace DatVe
             if (e.RowIndex >= 0)
             {
                 DataGridViewRow row = dgv_DSGhe.Rows[e.RowIndex];
-                maGheDangChon = Convert.ToInt32(row.Cells["G_Ma"].Value);
+                maGheDangChon = row.Cells["G_Ma"].Value.ToString();
 
                 dangLoad = true;
-                cbo_Phong.SelectedValue = Convert.ToInt32(row.Cells["PC_Ma"].Value);
+                cbo_Phong.SelectedValue = row.Cells["PC_Ma"].Value.ToString();
                 dangLoad = false;
 
                 txt_Hang.Text = row.Cells["G_Hang"].Value.ToString();
@@ -174,7 +182,7 @@ namespace DatVe
             return 0;
         }
 
-        public static void CapNhatSoLuongGhe(int maPhong, SqlConnection conn, SqlTransaction tran = null)
+        public static void CapNhatSoLuongGhe(string maPhong, SqlConnection conn, SqlTransaction tran = null)
         {
             string sql = "UPDATE PhongChieu SET PC_SLGhe = (SELECT COUNT(*) FROM Ghe WHERE PC_Ma = @PC_Ma) WHERE PC_Ma = @PC_Ma";
             using (SqlCommand cmd = new SqlCommand(sql, conn, tran))
@@ -184,7 +192,7 @@ namespace DatVe
             }
         }
 
-        public static int TaoHangGhe(int maPhong, char hangBD, char hangKT, int soBD, int soKT, string loaiGhe, string trangThai)
+        public static int TaoHangGhe(string maPhong, char hangBD, char hangKT, int soBD, int soKT, string loaiGhe, string trangThai)
         {
             decimal phuThu = TinhPhuThu(loaiGhe);
             int soGheDaThem = 0;
@@ -194,6 +202,10 @@ namespace DatVe
             {
                 try
                 {
+                    // Lấy số thứ tự ghế lớn nhất hiện tại để tăng dần trong giao dịch
+                    string maTiepTheo = DbKetNoi.TaoMaTuDong("Ghe", "G_Ma", "G", 4, conn, tran);
+                    int soThuTuHienTai = int.Parse(maTiepTheo.Substring(1));
+
                     for (char h = hangBD; h <= hangKT; h++)
                     {
                         for (int s = soBD; s <= soKT; s++)
@@ -207,10 +219,12 @@ namespace DatVe
 
                                 if ((int)cmdCheck.ExecuteScalar() == 0)
                                 {
-                                    string insertSql = @"INSERT INTO Ghe (PC_Ma, G_Hang, G_So, G_Loai, G_PhuThu, G_TrangThai)
-                                                         VALUES (@PC_Ma, @Hang, @So, @Loai, @PhuThu, @TrangThai)";
+                                    string maGheMoi = "G" + soThuTuHienTai.ToString("D4");
+                                    string insertSql = @"INSERT INTO Ghe (G_Ma, PC_Ma, G_Hang, G_So, G_Loai, G_PhuThu, G_TrangThai)
+                                                         VALUES (@G_Ma, @PC_Ma, @Hang, @So, @Loai, @PhuThu, @TrangThai)";
                                     using (SqlCommand cmd = new SqlCommand(insertSql, conn, tran))
                                     {
+                                        cmd.Parameters.AddWithValue("@G_Ma", maGheMoi);
                                         cmd.Parameters.AddWithValue("@PC_Ma", maPhong);
                                         cmd.Parameters.AddWithValue("@Hang", h.ToString());
                                         cmd.Parameters.AddWithValue("@So", s);
@@ -219,6 +233,7 @@ namespace DatVe
                                         cmd.Parameters.AddWithValue("@TrangThai", trangThai);
                                         cmd.ExecuteNonQuery();
                                         soGheDaThem++;
+                                        soThuTuHienTai++;
                                     }
                                 }
                             }
@@ -240,13 +255,13 @@ namespace DatVe
         // 3. THÊM GHẾ
         private void btn_Them_Click(object sender, EventArgs e)
         {
-            if (cbo_Phong.SelectedValue == null || Convert.ToInt32(cbo_Phong.SelectedValue) == 0)
+            if (cbo_Phong.SelectedValue == null || cbo_Phong.SelectedValue.ToString() == "ALL")
             {
                 MessageBox.Show("Vui lòng chọn một phòng chiếu cụ thể (không chọn 'Tất cả phòng') để thêm ghế!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int maPhong = Convert.ToInt32(cbo_Phong.SelectedValue);
+            string maPhong = cbo_Phong.SelectedValue.ToString();
             string hangInput = txt_Hang.Text.Trim().ToUpper();
             string soInput = txt_So.Text.Trim();
             string loaiGhe = cbo_Loai.Text;
@@ -322,7 +337,7 @@ namespace DatVe
         // 4. SỬA GHẾ
         private void btn_Sua_Click(object sender, EventArgs e)
         {
-            if (maGheDangChon == -1)
+            if (string.IsNullOrEmpty(maGheDangChon))
             {
                 MessageBox.Show("Vui lòng chọn một ghế trên bảng để sửa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -355,7 +370,7 @@ namespace DatVe
 
                         string updateVeGiaSql = @"
                             UPDATE v
-                            SET v.Ve_Gia = sc.SC_GiaVe + CAST(@PhuThuMoi AS INT)
+                            SET v.Ve_Gia = sc.SC_GiaVe + @PhuThuMoi
                             FROM Ve v
                             JOIN SuatChieu sc ON v.SC_Ma = sc.SC_Ma
                             WHERE v.G_Ma = @G_Ma
@@ -397,14 +412,14 @@ namespace DatVe
         // 5. XÓA GHẾ
         private void btn_Xoa_Click(object sender, EventArgs e)
         {
-            if (maGheDangChon == -1)
+            if (string.IsNullOrEmpty(maGheDangChon))
             {
                 MessageBox.Show("Vui lòng chọn ghế cần xóa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int maPhong = Convert.ToInt32(cbo_Phong.SelectedValue);
-            DialogResult dr = MessageBox.Show($"Bạn có chắc chắn muốn xóa ghế {txt_Hang.Text}{txt_So.Text} không?",
+            string maPhong = cbo_Phong.SelectedValue.ToString();
+            DialogResult dr = MessageBox.Show($"Bạn có chắc chắn muốn xóa ghế {txt_Hang.Text}{txt_So.Text} ({maGheDangChon}) không?",
                                               "Xác nhận xóa", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (dr == DialogResult.No) return;
 
@@ -451,7 +466,7 @@ namespace DatVe
 
         private void DatLaiForm(bool giuPhongDangChon)
         {
-            maGheDangChon = -1;
+            maGheDangChon = "";
             txt_Hang.Clear();
             txt_So.Clear();
             cbo_Loai.SelectedIndex = 0;
@@ -480,6 +495,11 @@ namespace DatVe
         {
             string tuKhoa = txtTimKiem.Text.Trim();
             LoadDanhSachGhe(tuKhoa);
+        }
+
+        private void btn_QuayLai_Click(object sender, EventArgs e)
+        {
+            this.Close();
         }
     }
 }

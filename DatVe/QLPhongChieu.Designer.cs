@@ -52,6 +52,7 @@
             dgv_DSPhong = new DataGridView();
             groupBox1 = new GroupBox();
             cbo_LoaiPhong = new ComboBox();
+            btn_QuayLai = new Button();
             ((System.ComponentModel.ISupportInitialize)dgv_DSPhong).BeginInit();
             groupBox1.SuspendLayout();
             SuspendLayout();
@@ -275,11 +276,22 @@
             cbo_LoaiPhong.Size = new Size(197, 28);
             cbo_LoaiPhong.TabIndex = 26;
             // 
+            // btn_QuayLai
+            // 
+            btn_QuayLai.Location = new Point(524, 229);
+            btn_QuayLai.Name = "btn_QuayLai";
+            btn_QuayLai.Size = new Size(94, 29);
+            btn_QuayLai.TabIndex = 27;
+            btn_QuayLai.Text = "Quay lại";
+            btn_QuayLai.UseVisualStyleBackColor = true;
+            btn_QuayLai.Click += btn_QuayLai_Click;
+            // 
             // QLPhongChieu
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1194, 651);
+            Controls.Add(btn_QuayLai);
             Controls.Add(cbo_LoaiPhong);
             Controls.Add(groupBox1);
             Controls.Add(btn_KiemTra);
@@ -338,5 +350,6 @@
         private DataGridView dgv_DSPhong;
         private GroupBox groupBox1;
         private ComboBox cbo_LoaiPhong;
+        private Button btn_QuayLai;
     }
 }

@@ -47,6 +47,7 @@
             btn_TimKiem = new Button();
             txtTimKiem = new TextBox();
             cbo_Loai = new ComboBox();
+            btn_QuayLai = new Button();
             groupBox1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgv_DSGhe).BeginInit();
             SuspendLayout();
@@ -199,7 +200,7 @@
             // 
             // btn_TimKiem
             // 
-            btn_TimKiem.Location = new Point(507, 232);
+            btn_TimKiem.Location = new Point(437, 182);
             btn_TimKiem.Name = "btn_TimKiem";
             btn_TimKiem.Size = new Size(94, 29);
             btn_TimKiem.TabIndex = 18;
@@ -209,7 +210,7 @@
             // 
             // txtTimKiem
             // 
-            txtTimKiem.Location = new Point(633, 232);
+            txtTimKiem.Location = new Point(574, 184);
             txtTimKiem.Name = "txtTimKiem";
             txtTimKiem.Size = new Size(173, 27);
             txtTimKiem.TabIndex = 19;
@@ -223,11 +224,22 @@
             cbo_Loai.Size = new Size(151, 28);
             cbo_Loai.TabIndex = 20;
             // 
+            // btn_QuayLai
+            // 
+            btn_QuayLai.Location = new Point(506, 232);
+            btn_QuayLai.Name = "btn_QuayLai";
+            btn_QuayLai.Size = new Size(94, 29);
+            btn_QuayLai.TabIndex = 21;
+            btn_QuayLai.Text = "Quay lại";
+            btn_QuayLai.UseVisualStyleBackColor = true;
+            btn_QuayLai.Click += btn_QuayLai_Click;
+            // 
             // QLGhe
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(880, 587);
+            Controls.Add(btn_QuayLai);
             Controls.Add(cbo_Loai);
             Controls.Add(txtTimKiem);
             Controls.Add(btn_TimKiem);
@@ -275,5 +287,6 @@
         private Button btn_TimKiem;
         private TextBox txtTimKiem;
         private ComboBox cbo_Loai;
+        private Button btn_QuayLai;
     }
 }
